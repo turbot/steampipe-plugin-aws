@@ -2,9 +2,12 @@ package aws
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/elasticache"
+	"github.com/aws/aws-sdk-go-v2/service/elasticache/types"
+	"github.com/aws/smithy-go"
 
 	"github.com/turbot/steampipe-plugin-sdk/v6/grpc/proto"
 	"github.com/turbot/steampipe-plugin-sdk/v6/plugin"
@@ -28,6 +31,12 @@ func tableAwsElastiCacheReplicationGroup(_ context.Context) *plugin.Table {
 		List: &plugin.ListConfig{
 			Hydrate: listElastiCacheReplicationGroups,
 			Tags:    map[string]string{"service": "elasticache", "action": "DescribeReplicationGroups"},
+		},
+		HydrateConfig: []plugin.HydrateConfig{
+			{
+				Func: listTagsForElastiCacheReplicationGroup,
+				Tags: map[string]string{"service": "elasticache", "action": "ListTagsForResource"},
+			},
 		},
 		GetMatrixItemFunc: SupportedRegionMatrix(AWS_ELASTICACHE_SERVICE_ID),
 		Columns: awsRegionalColumns([]*plugin.Column{
@@ -188,6 +197,13 @@ func tableAwsElastiCacheReplicationGroup(_ context.Context) *plugin.Table {
 				Description: "The list of user group IDs that have access to the replication group.",
 				Type:        proto.ColumnType_JSON,
 			},
+			{
+				Name:        "tags_src",
+				Description: "A list of tags associated with the replication group.",
+				Type:        proto.ColumnType_JSON,
+				Hydrate:     listTagsForElastiCacheReplicationGroup,
+				Transform:   transform.FromField("TagList"),
+			},
 
 			// Standard columns
 			{
@@ -195,6 +211,13 @@ func tableAwsElastiCacheReplicationGroup(_ context.Context) *plugin.Table {
 				Description: resourceInterfaceDescription("title"),
 				Type:        proto.ColumnType_STRING,
 				Transform:   transform.FromField("ReplicationGroupId"),
+			},
+			{
+				Name:        "tags",
+				Description: resourceInterfaceDescription("tags"),
+				Type:        proto.ColumnType_JSON,
+				Hydrate:     listTagsForElastiCacheReplicationGroup,
+				Transform:   transform.From(replicationGroupTagListToTurbotTags),
 			},
 			{
 				Name:        "akas",
@@ -286,4 +309,54 @@ func getElastiCacheReplicationGroup(ctx context.Context, d *plugin.QueryData, _ 
 		return op.ReplicationGroups[0], nil
 	}
 	return nil, nil
+}
+
+func listTagsForElastiCacheReplicationGroup(ctx context.Context, d *plugin.QueryData, h *plugin.HydrateData) (interface{}, error) {
+	replicationGroup := h.Item.(types.ReplicationGroup)
+
+	// Create session
+	svc, err := ElastiCacheClient(ctx, d)
+	if err != nil {
+		plugin.Logger(ctx).Error("aws_elasticache_replication_group.listTagsForElastiCacheReplicationGroup", "connection_error", err)
+		return nil, err
+	}
+
+	// Build param
+	param := &elasticache.ListTagsForResourceInput{
+		ResourceName: replicationGroup.ARN,
+	}
+
+	replicationGroupTags, err := svc.ListTagsForResource(ctx, param)
+	if err != nil {
+		var ae smithy.APIError
+		if errors.As(err, &ae) {
+			if ae.ErrorCode() == "ReplicationGroupNotFoundFault" {
+				return nil, nil
+			}
+		}
+		plugin.Logger(ctx).Error("aws_elasticache_replication_group.listTagsForElastiCacheReplicationGroup", "api_error", err)
+		return nil, err
+	}
+
+	return replicationGroupTags, nil
+}
+
+//// TRANSFORM FUNCTIONS
+
+func replicationGroupTagListToTurbotTags(ctx context.Context, d *transform.TransformData) (interface{}, error) {
+	if d.HydrateItem == nil {
+		return nil, nil
+	}
+	replicationGroupTags := d.HydrateItem.(*elasticache.ListTagsForResourceOutput)
+
+	// Mapping the resource tags inside turbotTags
+	var turbotTagsMap map[string]string
+	if len(replicationGroupTags.TagList) > 0 {
+		turbotTagsMap = map[string]string{}
+		for _, i := range replicationGroupTags.TagList {
+			turbotTagsMap[*i.Key] = *i.Value
+		}
+	}
+
+	return turbotTagsMap, nil
 }
