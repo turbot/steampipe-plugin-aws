@@ -330,7 +330,7 @@ func listTagsForElastiCacheReplicationGroup(ctx context.Context, d *plugin.Query
 	if err != nil {
 		var ae smithy.APIError
 		if errors.As(err, &ae) {
-			if ae.ErrorCode() == "ReplicationGroupNotFoundFault" {
+			if ae.ErrorCode() == "ReplicationGroupNotFoundFault" || ae.ErrorCode() == "InvalidReplicationGroupState" {
 				return nil, nil
 			}
 		}
