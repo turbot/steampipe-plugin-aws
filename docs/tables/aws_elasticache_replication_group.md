@@ -205,6 +205,7 @@ order by
   a.service_update_severity,
   a.service_update_recommended_apply_by_date;
 ```
+
 ### List replication groups without an owner tag
 Find replication groups that carry no `owner` tag, to spot caches nobody claims responsibility for.
 
