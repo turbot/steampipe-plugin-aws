@@ -1,3 +1,13 @@
+## v1.38.0 [2026-12-02]
+
+_Enhancements_
+
+- Added `tags` and `tags_src` columns to `aws_elasticache_replication_group` table. ([#2833](https://github.com/turbot/steampipe-plugin-aws/pull/2833)) (Thanks [@pdecat](https://github.com/pdecat) for the contribution!)
+
+_Bug fixes_
+
+- Fixed the `tags` and `tags_src` columns in `aws_elasticache_cluster` and `aws_elasticache_serverless_cache` tables to return `null` for resources that are not in the `available` state, e.g., while being created or modified, instead of failing the query. ([#2833](https://github.com/turbot/steampipe-plugin-aws/pull/2833)) (Thanks [@pdecat](https://github.com/pdecat) for the contribution!)
+
 ## v1.37.0 [2026-11-25]
 
 _Enhancements_
