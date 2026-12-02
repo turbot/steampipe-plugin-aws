@@ -260,7 +260,7 @@ func listTagsForElastiCacheServerlessCache(ctx context.Context, d *plugin.QueryD
 	if err != nil {
 		var ae smithy.APIError
 		if errors.As(err, &ae) {
-			if ae.ErrorCode() == "ServerlessCacheNotFoundFault" {
+			if ae.ErrorCode() == "ServerlessCacheNotFoundFault" || ae.ErrorCode() == "InvalidServerlessCacheStateFault" {
 				return nil, nil
 			}
 		}
@@ -274,6 +274,9 @@ func listTagsForElastiCacheServerlessCache(ctx context.Context, d *plugin.QueryD
 //// TRANSFORM FUNCTIONS
 
 func serverlessCacheTagListToTurbotTags(ctx context.Context, d *transform.TransformData) (interface{}, error) {
+	if d.HydrateItem == nil {
+		return nil, nil
+	}
 	serverlessCacheTag := d.HydrateItem.(*elasticache.ListTagsForResourceOutput)
 
 	// Mapping the resource tags inside turbotTags

@@ -349,7 +349,9 @@ func listTagsForElastiCacheCluster(ctx context.Context, d *plugin.QueryData, h *
 	if err != nil {
 		var ae smithy.APIError
 		if errors.As(err, &ae) {
-			if ae.ErrorCode() == "CacheClusterNotFound" {
+			// A cluster that belongs to a replication group which is not available (being created,
+			// modified, snapshotted or deleted) cannot have its tags listed either
+			if ae.ErrorCode() == "CacheClusterNotFound" || ae.ErrorCode() == "InvalidReplicationGroupState" {
 				return nil, nil
 			}
 		}
@@ -363,6 +365,9 @@ func listTagsForElastiCacheCluster(ctx context.Context, d *plugin.QueryData, h *
 //// TRANSFORM FUNCTIONS
 
 func clusterTagListToTurbotTags(ctx context.Context, d *transform.TransformData) (interface{}, error) {
+	if d.HydrateItem == nil {
+		return nil, nil
+	}
 	clusterTag := d.HydrateItem.(*elasticache.ListTagsForResourceOutput)
 
 	// Mapping the resource tags inside turbotTags
