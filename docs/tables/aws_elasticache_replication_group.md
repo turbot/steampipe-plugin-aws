@@ -205,3 +205,28 @@ order by
   a.service_update_severity,
   a.service_update_recommended_apply_by_date;
 ```
+
+### List replication groups without an owner tag
+Find replication groups that carry no `owner` tag, to spot caches nobody claims responsibility for.
+
+```sql+postgres
+select
+  replication_group_id,
+  arn,
+  tags
+from
+  aws_elasticache_replication_group
+where
+  tags ->> 'owner' is null;
+```
+
+```sql+sqlite
+select
+  replication_group_id,
+  arn,
+  tags
+from
+  aws_elasticache_replication_group
+where
+  json_extract(tags, '$.owner') is null;
+```
