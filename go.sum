@@ -202,8 +202,8 @@ github.com/aws/aws-sdk-go-v2/service/identitystore v1.48.0 h1:DnEVjna4ecNiSnwkFg
 github.com/aws/aws-sdk-go-v2/service/identitystore v1.48.0/go.mod h1:pqDLq+6Kk3KIoUSjKqKW4EsHZzpgd1X62r1361n0jWo=
 github.com/aws/aws-sdk-go-v2/service/inspector v1.21.4 h1:QujmNHhX3rjq7jFI+glD3sn8ky16wFce3lm2/B/kgIw=
 github.com/aws/aws-sdk-go-v2/service/inspector v1.21.4/go.mod h1:losQb9vE5K8UQ64mFyn4P6bLMUTibeOuvnwkAOfdepg=
-github.com/aws/aws-sdk-go-v2/service/inspector2 v1.24.4 h1:0cHc8syoJJUzP5N2d6Hhtj3sUIBYUpFYW/p6q91ISko=
-github.com/aws/aws-sdk-go-v2/service/inspector2 v1.24.4/go.mod h1:tyMGN8hc2UtH6e6y6phOqN/O/L68Q8YYKZG2Ydsk3UI=
+github.com/aws/aws-sdk-go-v2/service/inspector2 v1.65.0 h1:JyrTkysQZIkFmzxbiyTcxvxCq5htJFUxWge3+OWLisY=
+github.com/aws/aws-sdk-go-v2/service/inspector2 v1.65.0/go.mod h1:67iZlbjDolDB0iyv3HZMgZfVVfbVQtyynejEcxpwT9g=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.25 h1:rKwkY3Z+fvt2W0msjdNs6uNewPmXzPayQ961oyuWhes=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.25/go.mod h1:dBuAadQKd1F4Q4ZOg8gnFmuSHMRE40Pe3IfFwbtC4lE=
 github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.13 h1:U5HZ8FpTr6tyvulf1nT11Nw4KG1CAsXkuQGdUrIjZ/E=
