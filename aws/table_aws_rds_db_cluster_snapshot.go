@@ -2,10 +2,12 @@ package aws
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
 	"github.com/aws/aws-sdk-go-v2/service/rds/types"
+	"github.com/aws/smithy-go"
 
 	"github.com/turbot/steampipe-plugin-sdk/v6/grpc/proto"
 	"github.com/turbot/steampipe-plugin-sdk/v6/plugin"
@@ -320,6 +322,11 @@ func getAwsRDSDBClusterSnapshotAttributes(ctx context.Context, d *plugin.QueryDa
 
 	dbClusterSnapshotData, err := svc.DescribeDBClusterSnapshotAttributes(ctx, params)
 	if err != nil {
+		// The snapshot was deleted after it was listed. Skip the column for this row instead of failing the query.
+		var ae smithy.APIError
+		if errors.As(err, &ae) && (ae.ErrorCode() == "DBClusterSnapshotNotFoundFault" || ae.ErrorCode() == "DBSnapshotNotFound") {
+			return nil, nil
+		}
 		plugin.Logger(ctx).Error("aws_rds_db_cluster_snapshot.getAwsRDSDBClusterSnapshotAttributes", "api_error", err)
 		return nil, err
 	}
