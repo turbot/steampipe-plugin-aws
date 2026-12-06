@@ -4,6 +4,13 @@
   "platforms": ["darwin", "linux"],
   "tools": ["go"],
   "secrets": {},
+  "releasePr": {
+    "workflow": "shipyard-release.yml",
+    "base": "main",
+    "via": "router",
+    "autoMerge": true
+  },
+  "releasePrep": { "via": "router" },
   "merge": {
     "personPaths": [
       ".github/**",
