@@ -1,0 +1,23 @@
+# steampipe-plugin-aws: .github/workflows/registry-publish.yml on develop. The plugin's own publish to GHCR, started by the tag
+# the hub's release App makes (an App's tag, unlike one made with a workflow's own token, starts `on: push: tags` workflows). It logs in to GHCR
+# with the plugin's own GITHUB_TOKEN and `packages: write`, because each GHCR package is linked to its repo. It passes no secret:
+# the shared workflow uses only the job's own GITHUB_TOKEN, which a called workflow always gets.
+# The shared workflow is pinned to a commit of turbot/steampipe-workflows, not `@main`, so the key-free publish runs reviewed code.
+# A steampipe plugin builds without CGO, on the large runners (the shared workflow's `runs-on: group: large-runners`), so it
+# names no `pipeling` (steampipe is the default) and no `useCgo`.
+name: Build and Deploy OCI Image
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  registry_publish_workflow_ghcr:
+    uses: turbot/steampipe-workflows/.github/workflows/registry-publish-ghcr-large-runners.yml@ddfcd62cb266ba9db1cffcbdf0cf41bb69674614 # main
+    with:
+      releaseTimeout: 60m

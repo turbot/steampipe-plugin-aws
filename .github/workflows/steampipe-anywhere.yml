@@ -1,9 +1,21 @@
+# steampipe-plugin-aws: .github/workflows/steampipe-anywhere.yml on develop. The plugin's Steampipe Anywhere publish, started by the tag
+# the hub's release App makes, or by hand with a version. It builds the plugin's Anywhere components, adds them to the GitHub Release
+# and publishes it. The central tag makes that Release as a draft (`tag.githubRelease: draft` in .github/shipyard.yml), because a
+# published Release is immutable and could not take the files. The shared workflow's release step (`draft: false`) adds the files to the
+# draft for the tag and publishes it.
+# It passes one secret, by name, and not `secrets: inherit`: the Slack webhook the shared workflow's last job posts to. GitHub takes a named
+# secret only where the called workflow declares it under `on.workflow_call.secrets`; the file pinned here declares it, as do the azure one
+# and the other Anywhere files at this commit.
+# The shared workflow is pinned to a commit of turbot/steampipe-workflows, not `@main`. The pin does not cover everything it runs: its
+# `check-installation-linux` job checks out turbot/steampipe-workflows at `ref: main` (line 1435 of the aws file at this pin; line 1453
+# of the azure one) for the install scripts, with the workflow's inherited `contents: write`. Those scripts are the shared repo's
+# main-branch ones, whatever commit this file pins, so a change to them there reaches this plugin's release without a change here.
 name: Release Steampipe Anywhere Components
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
 
   workflow_dispatch:
     inputs:
@@ -16,5 +28,6 @@ permissions:
 
 jobs:
   anywhere_publish_workflow:
-    uses: turbot/steampipe-workflows/.github/workflows/steampipe-anywhere-aws.yml@main
-    secrets: inherit
+    uses: turbot/steampipe-workflows/.github/workflows/steampipe-anywhere-aws.yml@ddfcd62cb266ba9db1cffcbdf0cf41bb69674614 # main
+    secrets:
+      STEAMPIPE_PLUGIN_ANYWHERE_RELEASE_COMPONENT_SLACK_WEBHOOK_URL: ${{ secrets.STEAMPIPE_PLUGIN_ANYWHERE_RELEASE_COMPONENT_SLACK_WEBHOOK_URL }}
