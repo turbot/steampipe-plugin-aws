@@ -1,0 +1,9 @@
+# steampipe-plugin-aws: .github/shipyard.yml on develop (the default branch).
+# A hub plugin holds no key and no `release` environment. Its cut and its record run in the repo; the release gate, the tag,
+# the GitHub Release and the merge-back run centrally from Shipyard, as the hub's release App.
+kind: plugin
+
+# A steampipe plugin's own Anywhere workflow, started by the tag, adds its files to the GitHub Release and publishes it. A published
+# Release is immutable, so the central tag makes the Release as a draft with the approved notes, and that workflow publishes it.
+tag:
+  githubRelease: draft
