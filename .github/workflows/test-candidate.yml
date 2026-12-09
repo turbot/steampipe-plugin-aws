@@ -1,0 +1,81 @@
+# steampipe-plugin-aws: .github/workflows/test-candidate.yml on develop, Shipyard's candidate test of a release branch.
+# The router starts it on the default branch's copy with exactly these three inputs, and the release PR waits for its result.
+# It builds, tests and builds a snapshot of the release branch's commit, and publishes nothing: no secret, no environment.
+# A steampipe plugin builds without CGO, so the snapshot is goreleaser's own action, as the shared publish workflow runs it, and the
+# job runs on the large runners the plugin's publish uses. On main, aws builds in about 2m40s and tests in 1m15s.
+name: Test candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: The release branch (release/X.Y.Z)
+        required: true
+      commit:
+        description: The full commit id to test, the release branch's head
+        required: true
+      version:
+        description: The version being released (X.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on:
+      group: large-runners
+    timeout-minutes: 60
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./...
+
+      # The snapshot is what the tag's publish builds, without publishing it. A steampipe plugin builds with CGO off, so goreleaser's
+      # own action builds it, with the version and the parallelism the shared publish workflow gives it.
+      - name: Build a snapshot, publishing nothing
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --clean --snapshot --skip=publish --skip=validate --timeout=60m
+        env:
+          GORELEASER_PARALLELISM: 1
+
+      # Every step above failed the job on a failure, so reaching here means the build, the tests and the snapshot passed. The record
+      # judges a plugin by this run's `results` artifact. A snapshot makes the checksums file `.goreleaser.yml` names (here
+      # `<project>_<version>_SHA256SUMS`); its digest stands for the build, and the commit's own is used where a snapshot made none.
+      - name: Write results.json
+        env:
+          COMMIT: ${{ inputs.commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          sums=""; for f in dist/*SHA256SUMS dist/checksums.txt; do if [ -s "$f" ]; then sums=$f; break; fi; done
+          if [ -n "$sums" ]; then digest="sha256:$(sha256sum "$sums" | cut -d' ' -f1)"; else digest="sha256:$(printf '%s' "$COMMIT" | sha256sum | cut -d' ' -f1)"; fi
+          mkdir -p "$RUNNER_TEMP/results"
+          jq -n --arg digest "$digest" --arg source "$COMMIT" --arg url "$RUN_URL" '{
+            format: 1,
+            build: {digest: $digest, source: $source},
+            tests: [{name: "go test", status: "pass", url: $url}],
+            staging: {digest: $digest, steps: [{name: "snapshot build", status: "pass", url: $url}]}
+          }' > "$RUNNER_TEMP/results/results.json"
+
+      - name: Upload the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results
+          path: ${{ runner.temp }}/results/results.json
+          if-no-files-found: error
+          retention-days: 14
