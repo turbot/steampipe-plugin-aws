@@ -16,6 +16,9 @@ permissions:
   contents: read
   packages: write
 
+# This run uses no Actions cache.
+cache-mode: none
+
 jobs:
   registry_publish_workflow_ghcr:
     uses: turbot/steampipe-workflows/.github/workflows/registry-publish-ghcr-large-runners.yml@ddfcd62cb266ba9db1cffcbdf0cf41bb69674614 # main

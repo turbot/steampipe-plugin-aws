@@ -21,6 +21,9 @@ on:
 permissions:
   contents: read
 
+# This run uses no Actions cache.
+cache-mode: none
+
 jobs:
   test:
     runs-on:
