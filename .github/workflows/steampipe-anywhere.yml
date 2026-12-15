@@ -4,12 +4,13 @@
 # published Release is immutable and could not take the files. The shared workflow's release step (`draft: false`) adds the files to the
 # draft for the tag and publishes it.
 # It passes one secret, by name, and not `secrets: inherit`: the Slack webhook the shared workflow's last job posts to. GitHub takes a named
-# secret only where the called workflow declares it under `on.workflow_call.secrets`; the file pinned here declares it, as do the azure one
-# and the other Anywhere files at this commit.
-# The shared workflow is pinned to a commit of turbot/steampipe-workflows, not `@main`. The pin does not cover everything it runs: its
-# `check-installation-linux` job checks out turbot/steampipe-workflows at `ref: main` (line 1435 of the aws file at this pin; line 1453
-# of the azure one) for the install scripts, with the workflow's inherited `contents: write`. Those scripts are the shared repo's
-# main-branch ones, whatever commit this file pins, so a change to them there reaches this plugin's release without a change here.
+# secret only where the called workflow declares it under `on.workflow_call.secrets`; the aws file declares it, as do the azure one and
+# the other Anywhere files.
+# The shared workflow is called at `@main`, not pinned to a commit: the org's Linux ARM64 runners run it only when it is called at main,
+# so a pinned call leaves the ARM64 build jobs queued with no runner. A change merged to main of turbot/steampipe-workflows therefore
+# reaches this plugin's release, with `contents: write`, without a change here. That main needs a code owner's review and signed
+# commits, which org admins can bypass. registry-publish.yml stays pinned, so a later change on main cannot reach the publish; its runner
+# has no such limit.
 name: Release Steampipe Anywhere Components
 
 on:
@@ -28,6 +29,6 @@ permissions:
 
 jobs:
   anywhere_publish_workflow:
-    uses: turbot/steampipe-workflows/.github/workflows/steampipe-anywhere-aws.yml@ddfcd62cb266ba9db1cffcbdf0cf41bb69674614 # main
+    uses: turbot/steampipe-workflows/.github/workflows/steampipe-anywhere-aws.yml@main
     secrets:
       STEAMPIPE_PLUGIN_ANYWHERE_RELEASE_COMPONENT_SLACK_WEBHOOK_URL: ${{ secrets.STEAMPIPE_PLUGIN_ANYWHERE_RELEASE_COMPONENT_SLACK_WEBHOOK_URL }}
