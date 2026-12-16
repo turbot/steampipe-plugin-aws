@@ -12,6 +12,9 @@ The AWS Account is a container for AWS resources. It is used to sign up for, org
 
 The `aws_account` table in Steampipe provides you with information about your AWS Account. This table allows you, as a DevOps engineer, to query account-specific details, including the account status, owner, and associated resources. You can utilize this table to gather insights on your AWS account, such as the account's ARN, creation date, email address, and more. The schema outlines the various attributes of your AWS account, including the account ID, account alias, and whether your account is a root account.
 
+**Important Notes**
+- The `name` column comes from the Account Management [GetAccountInformation](https://docs.aws.amazon.com/accounts/latest/APIReference/API_GetAccountInformation.html) API, which needs the `account:GetAccountInformation` permission (included in AWS' `ReadOnlyAccess`, `SecurityAudit` and `ViewOnlyAccess` policies). Without it, `name` is null. In AWS GovCloud (US), which has no Account Management endpoint, it comes from Organizations `DescribeAccount` instead, which answers only from the management account or a delegated administrator.
+
 ## Examples
 
 ### Basic AWS account info

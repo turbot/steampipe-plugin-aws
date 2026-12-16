@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/aws/aws-sdk-go-v2/service/account"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/organizations"
 	"github.com/aws/smithy-go"
@@ -26,7 +27,7 @@ func tableAwsAccount(ctx context.Context) *plugin.Table {
 		HydrateConfig: []plugin.HydrateConfig{
 			{
 				Func: getAccountName,
-				Tags: map[string]string{"service": "organizations", "action": "DescribeAccount"},
+				Tags: map[string]string{"service": "account", "action": "GetAccountInformation"},
 			},
 			{
 				Func: getOrganizationDetails,
@@ -36,7 +37,7 @@ func tableAwsAccount(ctx context.Context) *plugin.Table {
 		Columns: awsGlobalRegionColumns([]*plugin.Column{
 			{
 				Name:        "name",
-				Description: "The friendly name of the account, as set in AWS Organizations.",
+				Description: "The name of the account.",
 				Type:        proto.ColumnType_STRING,
 				Hydrate:     getAccountName,
 				Transform:   transform.FromValue(),
@@ -191,12 +192,38 @@ func getOrganizationDetails(ctx context.Context, d *plugin.QueryData, _ *plugin.
 
 func getAccountName(ctx context.Context, d *plugin.QueryData, h *plugin.HydrateData) (interface{}, error) {
 	accountInfo := h.Item.(*accountData)
-	accountId := accountInfo.commonColumnData.AccountId
 
-	// Get Client
-	svc, err := OrganizationClient(ctx, d)
+	// The Account Management API has no endpoint in GovCloud, where Organizations still names
+	// the account when called from the management account or a delegated administrator.
+	if accountInfo.commonColumnData.Partition == "aws-us-gov" {
+		return getAccountNameFromOrganizations(ctx, d, accountInfo.commonColumnData.AccountId)
+	}
+
+	svc, err := AccountClient(ctx, d)
 	if err != nil {
 		plugin.Logger(ctx).Error("aws_account.getAccountName", "client_error", err)
+		return nil, err
+	}
+
+	// Without AccountId, GetAccountInformation describes the calling account, whether or not it
+	// belongs to an organization.
+	op, err := svc.GetAccountInformation(ctx, &account.GetAccountInformationInput{})
+	if err != nil {
+		var ae smithy.APIError
+		if errors.As(err, &ae) && ae.ErrorCode() == "AccessDeniedException" {
+			return nil, nil
+		}
+		plugin.Logger(ctx).Error("aws_account.getAccountName", "api_error", err)
+		return nil, err
+	}
+
+	return op.AccountName, nil
+}
+
+func getAccountNameFromOrganizations(ctx context.Context, d *plugin.QueryData, accountId string) (interface{}, error) {
+	svc, err := OrganizationClient(ctx, d)
+	if err != nil {
+		plugin.Logger(ctx).Error("aws_account.getAccountNameFromOrganizations", "client_error", err)
 		return nil, err
 	}
 
@@ -210,7 +237,7 @@ func getAccountName(ctx context.Context, d *plugin.QueryData, h *plugin.HydrateD
 				return nil, nil
 			}
 		}
-		plugin.Logger(ctx).Error("aws_account.getAccountName", "api_error", err)
+		plugin.Logger(ctx).Error("aws_account.getAccountNameFromOrganizations", "api_error", err)
 		return nil, err
 	}
 
