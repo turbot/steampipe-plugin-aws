@@ -11,32 +11,43 @@ import (
 // repoRoot is the repository root, two folders above this package.
 const repoRoot = "../.."
 
-var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+var (
+	codeSpan   = regexp.MustCompile("`([^`\n]+)`")
+	lineSuffix = regexp.MustCompile(`:\d+$`)
+)
 
 // missingPaths returns every repo path that doc names in a code span and that
 // does not exist under root. A span counts as a path when it starts with a
 // top-level folder of the repo (aws/, internal/, scripts/, .github/) or is a
-// workflow file name (*.yml), which is looked up in .github/workflows/.
+// bare *.yml file name, which is looked up in .github/workflows/ and then in
+// the repo root. A trailing :line is ignored.
 func missingPaths(doc, root string) []string {
 	var missing []string
 	seen := map[string]bool{}
 	for _, m := range codeSpan.FindAllStringSubmatch(doc, -1) {
-		span := m[1]
+		span := lineSuffix.ReplaceAllString(m[1], "")
 		if strings.ContainsAny(span, " *{}()") || seen[span] {
 			continue
 		}
-		var path string
+		var paths []string
 		switch {
 		case strings.HasPrefix(span, "aws/"), strings.HasPrefix(span, "internal/"),
 			strings.HasPrefix(span, "scripts/"), strings.HasPrefix(span, ".github/"):
-			path = span
+			paths = []string{span}
 		case strings.HasSuffix(span, ".yml") && !strings.Contains(span, "/"):
-			path = filepath.Join(".github", "workflows", span)
+			paths = []string{filepath.Join(".github", "workflows", span), span}
 		default:
 			continue
 		}
 		seen[span] = true
-		if _, err := os.Stat(filepath.Join(root, path)); err != nil {
+		found := false
+		for _, path := range paths {
+			if _, err := os.Stat(filepath.Join(root, path)); err == nil {
+				found = true
+				break
+			}
+		}
+		if !found {
 			missing = append(missing, span)
 		}
 	}
@@ -65,9 +76,22 @@ func TestThreatModelExistsAndNamesRealFiles(t *testing.T) {
 }
 
 // A path that is not in the repo must be reported, and one that is must not.
+// The repo is built in a temporary folder so the test owns its inputs.
 func TestMissingPathsReportsStalePaths(t *testing.T) {
-	doc := "Real: `aws/service.go` and `test-pr.yml`. Gone: `aws/no_such_file.go`, `no-such-workflow.yml`, `internal/gone/`. Not a path: `foo`."
-	got := missingPaths(doc, repoRoot)
+	root := t.TempDir()
+	for _, f := range []string{"aws/service.go", ".github/workflows/test-pr.yml", ".goreleaser.yml"} {
+		full := filepath.Join(root, f)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	doc := "Real: `aws/service.go`, `aws/service.go:120`, `test-pr.yml`, `.goreleaser.yml`. " +
+		"Gone: `aws/no_such_file.go`, `no-such-workflow.yml`, `internal/gone/`. Not a path: `foo`."
+	got := missingPaths(doc, root)
 	want := []string{"aws/no_such_file.go", "no-such-workflow.yml", "internal/gone/"}
 	if len(got) != len(want) {
 		t.Fatalf("missingPaths = %v, want %v", got, want)
