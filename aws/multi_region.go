@@ -308,7 +308,9 @@ func listRegionsForServiceWithExclusions(ctx context.Context, d *plugin.QueryDat
 	}
 	serviceRegions := iRegions.([]string)
 	// Remove the excluded regions from the valid list
-	serviceRegions = helpers.RemoveFromStringSlice(serviceRegions, excludeRegions...)
+	// The memoized slice is shared by every caller and RemoveFromStringSlice filters
+	// in place (slices.DeleteFunc), so remove the exclusions from a copy
+	serviceRegions = helpers.RemoveFromStringSlice(slices.Clone(serviceRegions), excludeRegions...)
 	plugin.Logger(ctx).Debug("listRegionsForServiceWithExclusions", "connection_name", d.Connection.Name, "serviceID", serviceID, "excludeRegions", excludeRegions, "serviceRegions", serviceRegions)
 	return serviceRegions, nil
 }

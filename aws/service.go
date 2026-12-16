@@ -1892,7 +1892,10 @@ func getClientForQuerySupportedRegionWithExclusions(ctx context.Context, d *plug
 	}
 
 	// Remove the excluded regions from the valid list
-	validRegions = helpers.RemoveFromStringSlice(validRegions, excludeRegions...)
+	// listRegionsForService returns the memoized slice shared by every caller, and
+	// RemoveFromStringSlice filters in place (slices.DeleteFunc): work on a copy, or
+	// the matrix goroutines of one query rewrite the cached array concurrently.
+	validRegions = helpers.RemoveFromStringSlice(slices.Clone(validRegions), excludeRegions...)
 
 	if !slices.Contains(validRegions, region) {
 		// We choose to ignore unsupported regions rather than returning an error
