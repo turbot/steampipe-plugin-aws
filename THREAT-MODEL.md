@@ -19,7 +19,7 @@ rows to the SQL query that asked for them.
   and the instance or container metadata service, as the AWS SDK resolves them when the
   connection config sets no static keys.
 - **Customer data the tables return.** Resource metadata, IAM policies and the like, and
-  content that is secret in its own right. The plainest two:
+  content that is secret in its own right:
   - `aws_ssm_parameter.value`, which is read with decryption on, so a `SecureString`
     comes back as plain text (`aws/table_aws_ssm_parameter.go`).
   - `aws_s3_object.body`, the contents of an object in a customer bucket, and the
@@ -38,7 +38,7 @@ rows to the SQL query that asked for them.
 | AWS API responses | Parsed by the AWS SDK and the table code | No. Response fields are treated as data. |
 | `AWS_*` environment variables | Credential chain, region, retry count, endpoint | Yes, as the local user's own environment. Anyone who can set them for the process can redirect or replace its credentials. |
 | `STEAMPIPE_AWS_*` environment variables | DNS lookup and HTTP transport limits only (`aws/service.go`); no credential or endpoint | Yes, as the local user's own environment. |
-| Query authors who can reach a Steampipe database someone else runs | Any table the connection can read, including the two content columns above | Only as far as the person running Steampipe trusts them with the connection's credentials. |
+| Query authors who can reach a Steampipe database someone else runs | Any table the connection can read, including the content columns above | Only as far as the person running Steampipe trusts them with the connection's credentials. |
 | Maintainers and the release automation | Source, tags, the registry and Anywhere releases | Yes, through the controls below. |
 | Contributors opening pull requests | Source under review; the PR workflows below run on their pull requests | No. Their code reaches `main` only after review. Which workflows see their code, and with what permissions, is the release pipeline boundary below. |
 
