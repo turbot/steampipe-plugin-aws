@@ -100,8 +100,7 @@ so what the job does inside is that repository's code, trusted as the repository
 
 - `shipyard-release.yml` runs on pushes to `main` and `main-*`, on tags, on pull
   requests against `main` and `main-*`, on pull request reviews and on manual dispatch.
-  It passes four secrets (`RELEASE_APP_PRIVATE_KEY`, `SHIPYARD_SLACK_BOT_TOKEN`,
-  `SHIPYARD_ORG_TOKEN`, `WEB_BUILDS_APP_PRIVATE_KEY`) and holds write access to contents,
+  It passes the release secrets and holds write access to contents,
   packages, issues, pull requests, statuses, actions and attestations, plus `id-token:
   write`. It calls `shipyard-workflows` `router.yml@v0`, a moving tag.
 - `shipyard-pr.yml` runs on `pull_request_target` (it runs with the base branch's
