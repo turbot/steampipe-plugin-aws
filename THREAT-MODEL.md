@@ -15,16 +15,18 @@ rows to the SQL query that asked for them.
 - **AWS credentials from the connection config.** `access_key`, `secret_key`,
   `session_token` and `profile` (`aws/connection_config.go`).
 - **Ambient credentials from the AWS credential chain.** Environment variables
-  (`AWS_*`, `STEAMPIPE_AWS_*`), the shared config and credentials files, SSO sessions,
+  (`AWS_*`), the shared config and credentials files, SSO sessions,
   and the instance or container metadata service, as the AWS SDK resolves them when the
   connection config sets no static keys.
 - **Customer data the tables return.** Resource metadata, IAM policies and the like, and
-  two kinds of content that are secrets in their own right:
+  content that is secret in its own right. The plainest two:
   - `aws_ssm_parameter.value`, which is read with decryption on, so a `SecureString`
     comes back as plain text (`aws/table_aws_ssm_parameter.go`).
   - `aws_s3_object.body`, the contents of an object in a customer bucket, and the
     optional `sse_customer_key` qualifier a query passes to read an object encrypted with
     a customer-provided key (`aws/table_aws_s3_object.go`).
+  - Other tables return fields that can hold secrets too, such as EC2 and launch
+    template `user_data` and Lambda environment variables.
 - **The plugin's release pipeline.** The workflows under `.github/workflows/`, the
   secrets they pass, and the permission to publish a tagged release.
 
@@ -34,10 +36,11 @@ rows to the SQL query that asked for them.
 |---|---|---|
 | The local user who writes the connection config and runs queries | Every credential and every table the credentials allow | Yes. The plugin does not separate this user from the credentials. |
 | AWS API responses | Parsed by the AWS SDK and the table code | No. Response fields are treated as data. |
-| `AWS_*` and `STEAMPIPE_AWS_*` environment variables | Credential chain, region, retry count, endpoint | Yes, as the local user's own environment. Anyone who can set them for the process can redirect or replace its credentials. |
+| `AWS_*` environment variables | Credential chain, region, retry count, endpoint | Yes, as the local user's own environment. Anyone who can set them for the process can redirect or replace its credentials. |
+| `STEAMPIPE_AWS_*` environment variables | DNS lookup and HTTP transport limits only (`aws/service.go`); no credential or endpoint | Yes, as the local user's own environment. |
 | Query authors who can reach a Steampipe database someone else runs | Any table the connection can read, including the two content columns above | Only as far as the person running Steampipe trusts them with the connection's credentials. |
 | Maintainers and the release automation | Source, tags, the registry and Anywhere releases | Yes, through the controls below. |
-| Contributors opening pull requests | Source under review only | No. Their code reaches `main` only after review. |
+| Contributors opening pull requests | Source under review; the PR workflows below run on their pull requests | No. Their code reaches `main` only after review. Which workflows see their code, and with what permissions, is the release pipeline boundary below. |
 
 ## Boundaries and controls
 
@@ -91,32 +94,52 @@ query cache.
 
 ### The release pipeline holds the publish permissions
 
-Publishing is done by workflows in `.github/workflows/`:
+Publishing and pull request handling are done by workflows in `.github/workflows/`. Most
+call a shared workflow in `turbot/steampipe-workflows` or `turbot/shipyard-workflows`,
+so what the job does inside is that repository's code, trusted as the repository's own.
 
-- `shipyard-release.yml` holds the release app key and organisation token as secrets
-  and the `contents: write`, `id-token: write` and `packages: write` permissions. It
-  calls the shared release workflow.
-- `registry-publish.yml` publishes the plugin image when a `v*` tag is pushed. It uses
-  only the job's own `GITHUB_TOKEN` and no repository secret, and its shared workflow is
-  pinned to a commit.
+- `shipyard-release.yml` runs on pushes to `main` and `main-*`, on tags, on pull
+  requests against `main` and `main-*`, on pull request reviews and on manual dispatch.
+  It passes four secrets (`RELEASE_APP_PRIVATE_KEY`, `SHIPYARD_SLACK_BOT_TOKEN`,
+  `SHIPYARD_ORG_TOKEN`, `WEB_BUILDS_APP_PRIVATE_KEY`) and holds write access to contents,
+  packages, issues, pull requests, statuses, actions and attestations, plus `id-token:
+  write`. It calls `shipyard-workflows` `router.yml@v0`, a moving tag.
+- `shipyard-pr.yml` runs on `pull_request_target` (it runs with the base branch's
+  workflow and permissions, not the pull request's), on issue comments and on manual
+  dispatch. It holds `contents: read` and write access to pull requests, issues,
+  statuses and actions, plus `id-token: write`, and passes no secret. It calls
+  `shipyard-workflows` `pr.yml@v0`, a moving tag.
+- `registry-publish.yml` publishes the plugin image when a `v*` tag is pushed. It holds
+  `contents: read` and `packages: write` and passes no secret. Its shared workflow is
+  pinned to a commit, the only one that is.
 - `steampipe-anywhere.yml` builds the Anywhere release with `contents: write` and one
-  Slack webhook secret.
-- `test-pr.yml`, `test-candidate.yml`, `stale.yml` and `sync-labels.yml` hold
-  `contents: read` only.
+  secret, a Slack webhook. It calls `steampipe-workflows` at `@main`.
+- `stale.yml` and `sync-labels.yml` run on a schedule and on dispatch. `stale.yml` holds
+  `contents: read` and write access to issues and pull requests; `sync-labels.yml` holds
+  `contents: read` and `issues: write`. Both call `steampipe-workflows` at `@main`.
+- `test-pr.yml` and `test-candidate.yml` build and test with `contents: read` only and
+  no secret. Their third-party actions are pinned to commits.
 
-The controls are branch review before `main`, the pinned shared workflows, and the narrow
-permission blocks above. A change that adds a secret, widens a `permissions:` block, runs
-code from a pull request in a job that has a secret, or moves a shared workflow to a
-moving ref is a change to this boundary.
+The controls are review before `main`, the explicit `permissions:` block on every
+workflow (an empty top-level block in the two Shipyard files, narrowed per job), named
+secrets instead of `secrets: inherit`, and a pinned commit on `registry-publish.yml` and
+on the actions the test workflows use. Known gaps an audit should keep in view: the
+shared workflows called at `@main` or `@v0` change when their own repository changes,
+without a change here, and `shipyard-release.yml` and `shipyard-pr.yml` run on
+pull-request events with write scopes. A change that adds a secret, widens a
+`permissions:` block, runs a pull request's code in a job that has a secret or a write
+token, or moves a pinned workflow to a moving ref is a change to this boundary.
 
 ### The generator scripts fetch pages and are not shipped
 
 `scripts/generate_aws_supported_endpoints/` and
 `scripts/generate_parliament_iam_permissions/` download AWS pages over the network
 (`endpoints.json` from the AWS SDK repository, and the IAM actions pages from
-`docs.aws.amazon.com`) and write Go files into `aws/` that are committed and compiled
-into the plugin. The scripts themselves are not part of the plugin binary and no query
-runs them. The control is that their output is a committed diff a person reviews. A
+`docs.aws.amazon.com`) and write files that are committed and compiled into the plugin:
+`aws/endpoint_service_ids_gen.go`, `aws/parliament_iam_permissions.go`, and
+`internal/aws_endpoint_generator/endpoints.json`, which is embedded into the binary with
+`go:embed`. The scripts themselves are not part of the plugin binary and no query runs
+them. The control is that their output is a committed diff a person reviews. A
 generated file that gained code, or a changed script, deserves the same read as any other
 source.
 
