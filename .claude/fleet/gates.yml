@@ -1,0 +1,78 @@
+# What a change to the Steampipe AWS plugin must run and show before an agent's PR counts as done.
+#
+# Left out on purpose:
+# - Querying AWS: it needs real AWS accounts and credentials. The unit tests are the proof.
+# - The integration tests in aws-test/: they create real AWS resources with Terraform.
+
+ci_is_proof: false
+
+never_run:
+  # Releases: a pushed v* tag publishes the plugin to the registry and builds its Anywhere release at once
+  - gh workflow run
+  - gh release
+  - git tag
+  - git push --tags
+  - git push origin --tags
+  - git push --follow-tags
+  - git push origin --follow-tags
+  - git push origin v*
+  - git push origin refs/tags*
+  - git push origin HEAD:refs/tags*
+  - git update-ref refs/tags*
+  - goreleaser
+  # Installs into the machine's own steampipe install (~/.steampipe); every steampipe command reads or writes it
+  - make
+  - go build -o ~/.steampipe*
+  - go build -o $HOME/.steampipe*
+  - steampipe
+  # Reads live AWS accounts with the machine's credentials
+  - powerpipe
+  - aws
+  # Creates real AWS resources: the integration tests
+  - terraform*
+  - node tint.js*
+  - node ./tint.js*
+  - node aws-test/tint.js*
+  - node ./aws-test/tint.js*
+  - ./tint.js*
+  - aws-test/tint.js*
+  - ./aws-test/tint.js*
+  # Reads live AWS accounts and writes the machine's ~/.aws profiles
+  - scripts/mfa.sh
+  - ./scripts/mfa.sh
+  - sh scripts/mfa.sh
+  - bash scripts/mfa.sh
+  # Installs into the machine's own Python: the generator scripts run pip3 install
+  - pip install*
+  - pip3 install*
+  - python3 -m pip install*
+  - python -m pip install*
+  - scripts/generate_aws_supported_endpoints/generate.sh
+  - ./scripts/generate_aws_supported_endpoints/generate.sh
+  - sh scripts/generate_aws_supported_endpoints/generate.sh
+  - bash scripts/generate_aws_supported_endpoints/generate.sh
+  - ./build.sh
+  - sh build.sh
+  - bash build.sh
+  # Clears caches that every Go checkout on the machine shares
+  - go clean*
+  - golangci-lint cache clean*
+
+checks:
+  build: {run: "go build ./...", cost: 3}
+  unit: {run: "go test -count=1 ./...", cost: 2}
+  lint:
+    run: 'd=$(mktemp -d) && trap ''rm -rf "$d"'' EXIT && GOBIN="$d" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 && "$d/golangci-lint" run --timeout=20m'
+    cost: 1
+
+kinds:
+  go:
+    paths: ["**/*.go", "go.mod", "go.sum", "internal/**"]
+    checks: [build, unit, lint]
+    show: [test]
+  workflows:
+    paths: [".github/**", ".goreleaser.yml", "Makefile", "scripts/**", ".gitignore", "aws-test/**"]
+    show: [none]
+  docs:
+    paths: ["**/*.md", "docs/**", ".claude/**", "LICENSE", "config/**", ".prettierrc.yaml"]
+    show: [none]

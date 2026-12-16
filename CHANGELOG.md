@@ -1,3 +1,13 @@
+## [1.38.2] - 2026-12-15
+
+### Security
+
+- Updated the `klauspost/compress` dependency to v1.20.2, which fixes a high-severity advisory (GHSA-fpmh-frq8-7rj8); no plugin behaviour changes. (#2858)
+
+## [1.38.1] - 2026-12-08
+
+This release changes only internal code, with nothing a user sees.
+
 ## v1.38.0 [2026-12-02]
 
 _Enhancements_

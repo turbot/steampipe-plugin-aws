@@ -1,0 +1,39 @@
+{
+  "warm": "go mod download",
+  "warmProbe": "go.sum",
+  "platforms": ["darwin", "linux"],
+  "tools": ["go"],
+  "secrets": {},
+  "releasePr": {
+    "workflow": "shipyard-release.yml",
+    "base": "main",
+    "via": "router",
+    "autoMerge": true
+  },
+  "releasePrep": { "via": "router" },
+  "merge": {
+    "personPaths": [
+      ".github/**",
+      ".claude/**",
+      "CLAUDE.md",
+      ".epics/*/epic.md",
+      ".epics/*/decisions.md",
+      ".epics/*/design/**",
+      ".goreleaser.yml"
+    ]
+  },
+  "chores": {
+    "security-audit": {
+      "when": "wed week 3",
+      "areas": [
+        "reads the access key, secret key, session token and profile from the connection config (aws/connection_config.go)",
+        "picks up rotated credentials from the connection config as they expire (aws/credentials_provider.go)",
+        "builds each AWS client, with its credentials, endpoints and retries (aws/service.go)",
+        "reads object contents from customer S3 buckets (aws/table_aws_s3_object.go)",
+        "reads decrypted SSM parameter values (aws/table_aws_ssm_parameter.go)",
+        "downloads AWS documentation pages to build the IAM permissions data (scripts/generate_parliament_iam_permissions/scrape_iam_permissions.py)"
+      ]
+    },
+    "secret-scan": { "off": true }
+  }
+}
