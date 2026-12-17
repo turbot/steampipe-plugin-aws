@@ -80,7 +80,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/iam v1.56.1
 	github.com/aws/aws-sdk-go-v2/service/identitystore v1.48.0
 	github.com/aws/aws-sdk-go-v2/service/inspector v1.21.4
-	github.com/aws/aws-sdk-go-v2/service/inspector2 v1.24.4
+	github.com/aws/aws-sdk-go-v2/service/inspector2 v1.65.0
 	github.com/aws/aws-sdk-go-v2/service/iot v1.53.3
 	github.com/aws/aws-sdk-go-v2/service/kafka v1.49.1
 	github.com/aws/aws-sdk-go-v2/service/kafkaconnect v1.23.6
