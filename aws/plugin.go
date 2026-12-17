@@ -262,6 +262,7 @@ func Plugin(ctx context.Context) *plugin.Plugin {
 			"aws_appautoscaling_target":                                    tableAwsAppAutoScalingTarget(ctx),
 			"aws_appconfig_application":                                    tableAwsAppConfigApplication(ctx),
 			"aws_application_signals_service_level_objective":              tableAwsApplicationSignalsServiceLevelObjective(ctx),
+			"aws_application_signals_slo_exclusion_window":                 tableAwsApplicationSignalsSloExclusionWindow(ctx),
 			"aws_appstream_fleet":                                          tableAwsAppStreamFleet(ctx),
 			"aws_appstream_image":                                          tableAwsAppStreamImage(ctx),
 			"aws_appsync_api":                                              tableAwsAppsyncApi(ctx),
