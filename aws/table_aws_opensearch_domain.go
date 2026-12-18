@@ -70,6 +70,13 @@ func tableAwsOpenSearchDomain(_ context.Context) *plugin.Table {
 				Hydrate:     getOpenSearchDomain,
 			},
 			{
+				Name:        "policy_std",
+				Description: "Contains the access policies in a canonical form for easier searching.",
+				Type:        proto.ColumnType_JSON,
+				Hydrate:     getOpenSearchDomain,
+				Transform:   transform.FromField("AccessPolicies").Transform(unescape).Transform(policyToCanonical),
+			},
+			{
 				Name:        "created",
 				Description: "The domain creation status.",
 				Type:        proto.ColumnType_BOOL,
