@@ -188,6 +188,12 @@ func tableAwsLambdaEventSourceMapping(_ context.Context) *plugin.Table {
 				Type:        proto.ColumnType_STRING,
 				Transform:   transform.From(getEventSourceMappingTitle),
 			},
+			{
+				Name:        "akas",
+				Description: resourceInterfaceDescription("akas"),
+				Type:        proto.ColumnType_JSON,
+				Transform:   transform.FromField("EventSourceMappingArn").Transform(transform.EnsureStringArray),
+			},
 		}),
 	}
 }
