@@ -95,8 +95,9 @@ from
 where
   protocol = 'HTTP';
 ```
-### Get the idle timeout of TCP listeners on Network Load Balancers
-Read a listener attribute from the `attributes` column. `tcp.idle_timeout.seconds` is returned for TCP listeners of a Network Load Balancer.
+
+### Get the TCP idle timeout of listeners
+Read a listener attribute from the `attributes` column. `tcp.idle_timeout.seconds` is returned for Network Load Balancer TCP listeners and Gateway Load Balancer listeners.
 
 ```sql+postgres
 select
@@ -107,7 +108,7 @@ select
 from
   aws_ec2_load_balancer_listener
 where
-  protocol = 'TCP';
+  attributes ? 'tcp.idle_timeout.seconds';
 ```
 
 ```sql+sqlite
@@ -119,5 +120,5 @@ select
 from
   aws_ec2_load_balancer_listener
 where
-  protocol = 'TCP';
+  json_extract(attributes, '$."tcp.idle_timeout.seconds"') is not null;
 ```

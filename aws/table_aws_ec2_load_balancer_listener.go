@@ -93,7 +93,7 @@ func tableAwsEc2ApplicationLoadBalancerListener(_ context.Context) *plugin.Table
 			},
 			{
 				Name:        "attributes",
-				Description: "The listener attributes as a map of key to value, for example tcp.idle_timeout.seconds for TCP listeners of a Network Load Balancer.",
+				Description: "The listener attributes as a map of key to value, for example tcp.idle_timeout.seconds for Network Load Balancer TCP listeners and Gateway Load Balancer listeners.",
 				Type:        proto.ColumnType_JSON,
 				Hydrate:     getEc2LoadBalancerListenerAttributes,
 				Transform:   transform.FromValue(),
