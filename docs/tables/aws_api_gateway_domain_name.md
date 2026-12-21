@@ -152,3 +152,27 @@ select
 from
   aws_api_gateway_domain_name;
 ```
+### List the TLS security policy and endpoint access mode of each domain name
+Review the TLS floor of each custom domain name for a post-quantum readiness review. Enhanced security policies whose names contain `PQ`, such as `SecurityPolicy_TLS13_1_2_PQ_2025_09`, offer hybrid post-quantum key exchange, and they pair with an endpoint access mode of `BASIC` or `STRICT`.
+
+```sql+postgres
+select
+  domain_name,
+  security_policy,
+  endpoint_access_mode,
+  security_policy like '%PQ%' as post_quantum_policy,
+  endpoint_configuration -> 'Types' as endpoint_types
+from
+  aws_api_gateway_domain_name;
+```
+
+```sql+sqlite
+select
+  domain_name,
+  security_policy,
+  endpoint_access_mode,
+  security_policy like '%PQ%' as post_quantum_policy,
+  json_extract(endpoint_configuration, '$.Types') as endpoint_types
+from
+  aws_api_gateway_domain_name;
+```
