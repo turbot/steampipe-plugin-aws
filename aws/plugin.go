@@ -556,6 +556,7 @@ func Plugin(ctx context.Context) *plugin.Plugin {
 			"aws_inspector_assessment_template":                            tableAwsInspectorAssessmentTemplate(ctx),
 			"aws_inspector_exclusion":                                      tableAwsInspectorExclusion(ctx),
 			"aws_inspector_finding":                                        tableAwsInspectorFinding(ctx),
+			"aws_iot_domain_configuration":                                 tableAwsIoTDomainConfiguration(ctx),
 			"aws_iot_fleet_metric":                                         tableAwsIoTFleetMetric(ctx),
 			"aws_iot_thing":                                                tableAwsIoTThing(ctx),
 			"aws_iot_thing_group":                                          tableAwsIoTThingGroup(ctx),
