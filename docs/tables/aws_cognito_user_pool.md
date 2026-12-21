@@ -65,3 +65,31 @@ from
 where
   mfa_configuration != 'OFF';
 ```
+### List the TLS security policy of each custom domain
+Check the TLS floor of the hosted sign-in pages of user pools with a custom domain. `TLS_V1_3_2025` requires TLS 1.3, which hybrid post-quantum key exchange needs. `TLS_V1` still accepts TLS 1.0 and 1.1.
+
+```sql+postgres
+select
+  id,
+  name,
+  custom_domain,
+  custom_domain_security_policy,
+  custom_domain_config ->> 'CertificateArn' as certificate_arn
+from
+  aws_cognito_user_pool
+where
+  custom_domain is not null;
+```
+
+```sql+sqlite
+select
+  id,
+  name,
+  custom_domain,
+  custom_domain_security_policy,
+  json_extract(custom_domain_config, '$.CertificateArn') as certificate_arn
+from
+  aws_cognito_user_pool
+where
+  custom_domain is not null;
+```
