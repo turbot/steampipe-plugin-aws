@@ -32,6 +32,11 @@ func tableAwsCognitoUserPool(_ context.Context) *plugin.Table {
 				Func: getCognitoUserPool,
 				Tags: map[string]string{"service": "cognito-idp", "action": "DescribeUserPool"},
 			},
+			{
+				Func:    getCognitoUserPoolCustomDomain,
+				Depends: []plugin.HydrateFunc{getCognitoUserPool},
+				Tags:    map[string]string{"service": "cognito-idp", "action": "DescribeUserPoolDomain"},
+			},
 		},
 		GetMatrixItemFunc: SupportedRegionMatrix(AWS_COGNITO_IDP_SERVICE_ID),
 		Columns: awsRegionalColumns([]*plugin.Column{
@@ -80,6 +85,20 @@ func tableAwsCognitoUserPool(_ context.Context) *plugin.Table {
 				Description: "A custom domain name that you provide to Amazon Cognito.",
 				Hydrate:     getCognitoUserPool,
 				Type:        proto.ColumnType_STRING,
+			},
+			{
+				Name:        "custom_domain_config",
+				Description: "The configuration of the custom domain, including the ARN of its ACM certificate and its TLS security policy. Null when the user pool has no custom domain.",
+				Hydrate:     getCognitoUserPoolCustomDomain,
+				Type:        proto.ColumnType_JSON,
+				Transform:   transform.FromField("CustomDomainConfig"),
+			},
+			{
+				Name:        "custom_domain_security_policy",
+				Description: "The TLS security policy of the custom domain: TLS_V1, TLS_V1_2_2021 or TLS_V1_3_2025. Null when the user pool has no custom domain.",
+				Hydrate:     getCognitoUserPoolCustomDomain,
+				Type:        proto.ColumnType_STRING,
+				Transform:   transform.FromField("CustomDomainConfig.SecurityPolicy"),
 			},
 			{
 				Name:        "deletion_protection",
@@ -325,4 +344,40 @@ func getCognitoUserPool(ctx context.Context, d *plugin.QueryData, h *plugin.Hydr
 		return nil, err
 	}
 	return *data.UserPool, nil
+}
+
+// getCognitoUserPoolCustomDomain describes the custom domain of a user pool.
+// The TLS security policy of a custom domain is only returned by
+// DescribeUserPoolDomain, not by DescribeUserPool.
+func getCognitoUserPoolCustomDomain(ctx context.Context, d *plugin.QueryData, h *plugin.HydrateData) (interface{}, error) {
+	userPool, ok := h.HydrateResults["getCognitoUserPool"].(types.UserPoolType)
+	if !ok || userPool.CustomDomain == nil || *userPool.CustomDomain == "" {
+		return nil, nil
+	}
+
+	// Create Session
+	svc, err := CognitoIdentityProviderClient(ctx, d)
+	if err != nil {
+		plugin.Logger(ctx).Error("aws_cognito_user_pool.getCognitoUserPoolCustomDomain", "connection_error", err)
+		return nil, err
+	}
+
+	if svc == nil {
+		// Unsupported region check
+		return nil, nil
+	}
+
+	params := &cognitoidentityprovider.DescribeUserPoolDomainInput{
+		Domain: userPool.CustomDomain,
+	}
+
+	data, err := svc.DescribeUserPoolDomain(ctx, params)
+	if err != nil {
+		plugin.Logger(ctx).Error("aws_cognito_user_pool.getCognitoUserPoolCustomDomain", "api_error", err)
+		return nil, err
+	}
+	if data.DomainDescription == nil {
+		return nil, nil
+	}
+	return *data.DomainDescription, nil
 }
