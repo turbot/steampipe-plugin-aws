@@ -135,3 +135,43 @@ from
 group by
   key_manager;
 ```
+### List asymmetric keys by key spec for a post-quantum readiness review
+Find keys that use classical asymmetric key material (RSA, ECC or SM2) and keys that already use post-quantum key specs (ML-DSA or ML-KEM). The `key_spec` column replaces the deprecated `customer_master_key_spec` column.
+
+```sql+postgres
+select
+  id,
+  key_spec,
+  key_usage,
+  signing_algorithms,
+  key_agreement_algorithms,
+  encapsulation_algorithms,
+  case
+    when key_spec like 'ML_%' then 'post-quantum'
+    else 'classical'
+  end as key_spec_family
+from
+  aws_kms_key
+where
+  key_spec <> 'SYMMETRIC_DEFAULT'
+  and key_spec not like 'HMAC_%';
+```
+
+```sql+sqlite
+select
+  id,
+  key_spec,
+  key_usage,
+  signing_algorithms,
+  key_agreement_algorithms,
+  encapsulation_algorithms,
+  case
+    when key_spec like 'ML_%' then 'post-quantum'
+    else 'classical'
+  end as key_spec_family
+from
+  aws_kms_key
+where
+  key_spec <> 'SYMMETRIC_DEFAULT'
+  and key_spec not like 'HMAC_%';
+```
