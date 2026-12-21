@@ -276,19 +276,7 @@ func listAwsAcmCertificates(ctx context.Context, d *plugin.QueryData, _ *plugin.
 
 	filter := input.Includes
 
-	if keyAlgorithm != "" {
-		filter.KeyTypes = []types.KeyAlgorithm{types.KeyAlgorithm(keyAlgorithm)}
-	} else {
-		filter.KeyTypes = []types.KeyAlgorithm{
-			types.KeyAlgorithmRsa1024,
-			types.KeyAlgorithmRsa2048,
-			types.KeyAlgorithmRsa3072,
-			types.KeyAlgorithmRsa4096,
-			types.KeyAlgorithmEcPrime256v1,
-			types.KeyAlgorithmEcSecp384r1,
-			types.KeyAlgorithmEcSecp521r1,
-		}
-	}
+	filter.KeyTypes = acmCertificateListKeyTypes(keyAlgorithm)
 
 	input.Includes = filter
 
@@ -326,6 +314,18 @@ func listAwsAcmCertificates(ctx context.Context, d *plugin.QueryData, _ *plugin.
 	}
 
 	return nil, err
+}
+
+// acmCertificateListKeyTypes returns the key types to pass to ListCertificates.
+// ListCertificates only returns RSA_1024 and RSA_2048 certificates when no key
+// type filter is set, so with no key_algorithm qual we ask for every key
+// algorithm the SDK knows. A certificate with a key type left out of the
+// filter would never be listed.
+func acmCertificateListKeyTypes(keyAlgorithm string) []types.KeyAlgorithm {
+	if keyAlgorithm != "" {
+		return []types.KeyAlgorithm{types.KeyAlgorithm(keyAlgorithm)}
+	}
+	return types.KeyAlgorithm("").Values()
 }
 
 //// HYDRATE FUNCTIONS

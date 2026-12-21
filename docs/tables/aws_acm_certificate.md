@@ -118,3 +118,29 @@ from
 where
   json_extract(tags, '$.application') is null;
 ```
+### Count certificates by key algorithm
+Group certificates by the algorithm of their key pair. This gives the list of certificates to migrate in a post-quantum readiness review, since RSA and ECDSA keys are not quantum safe. The table lists certificates of every key algorithm the AWS SDK knows, not only RSA and EC.
+
+```sql+postgres
+select
+  key_algorithm,
+  count(*) as certificate_count
+from
+  aws_acm_certificate
+group by
+  key_algorithm
+order by
+  certificate_count desc;
+```
+
+```sql+sqlite
+select
+  key_algorithm,
+  count(*) as certificate_count
+from
+  aws_acm_certificate
+group by
+  key_algorithm
+order by
+  certificate_count desc;
+```
