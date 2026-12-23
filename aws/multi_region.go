@@ -190,7 +190,7 @@ func SupportedRegionMatrixWithExclusions(serviceID string, excludeRegions []stri
 //
 // The list is unique for each region specified in the connection config.
 // Plugin supports wildcards "*" and "?" in the connection config for the
-// regions.
+// regions, and a leading "!" to exclude the regions that match.
 //
 // This function will build the regions list dynamically based the activated
 // region in the AWS account. For this it uses
@@ -214,6 +214,11 @@ func SupportedRegionMatrixWithExclusions(serviceID string, excludeRegions []stri
 //
 //	regions = ["me-*", "ap-*", "us-*"]
 //	result = [me-south-1, ap-south-1, ap-northeast-3, ap-northeast-2, ap-northeast-1, ap-southeast-1, ap-southeast-2, us-east-1, us-east-2, us-west-1, us-west-2]
+//
+// Exclusion:
+//
+//	regions = ["me-*", "!me-south-1"]
+//	result = [me-central-1]
 //
 // Mismatch with default region will return zero results:
 //
@@ -258,19 +263,31 @@ func listQueryRegionsForConnection(ctx context.Context, d *plugin.QueryData) ([]
 	}
 
 	// Filter to regions that match the patterns in the config.
-	var targetRegions []string
-	for _, pattern := range awsSpcConfig.Regions {
-		for _, validRegion := range maxTargetRegions {
-			if ok, _ := path.Match(pattern, validRegion); ok {
-				targetRegions = append(targetRegions, validRegion)
-			}
-		}
-	}
-	targetRegions = helpers.StringSliceDistinct(targetRegions)
+	targetRegions := filterRegionsByPatterns(awsSpcConfig.Regions, maxTargetRegions)
 
 	plugin.Logger(ctx).Debug("listQueryRegionsForConnection", "connection_name", d.Connection.Name, "targetRegions", targetRegions)
 
 	return targetRegions, nil
+}
+
+// Return the valid regions that match a pattern in the `regions` config. A
+// pattern that starts with "!" removes the regions it matches, wherever it is
+// in the list.
+func filterRegionsByPatterns(patterns []string, validRegions []string) []string {
+	var regions, excluded []string
+	for _, pattern := range patterns {
+		pattern, exclude := strings.CutPrefix(pattern, "!")
+		for _, validRegion := range validRegions {
+			if ok, _ := path.Match(pattern, validRegion); ok {
+				if exclude {
+					excluded = append(excluded, validRegion)
+				} else {
+					regions = append(regions, validRegion)
+				}
+			}
+		}
+	}
+	return helpers.RemoveFromStringSlice(helpers.StringSliceDistinct(regions), excluded...)
 }
 
 // WAFRegionMatrix returns the general region list, with a special region

@@ -39,3 +39,15 @@ func TestGetConfigConcurrentRegions(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestGetConfigRejectsOnlyExcludedRegions(t *testing.T) {
+	conn := &plugin.Connection{Name: "test"}
+	conn.SetConfig(awsConfig{Regions: []string{"!me-south-1"}})
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("GetConfig accepted a regions list that only has exclusions")
+		}
+	}()
+	GetConfig(conn)
+}

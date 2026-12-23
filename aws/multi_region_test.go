@@ -1,6 +1,7 @@
 package aws
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -31,6 +32,8 @@ func TestAwsLastResortRegionFromRegionWildcard(t *testing.T) {
 		{"china wildcard", "cn-*", "cn-northwest-1"},
 		{"isob", "us-isob-east-1", "us-isob-east-1"},
 		{"iso", "us-iso-east-1", "us-iso-east-1"},
+		// An excluded region says nothing about the partition
+		{"excluded", "!cn-north-1", ""},
 		// Unknown partition resolves to empty string
 		{"unknown", "crap", ""},
 	}
@@ -40,6 +43,33 @@ func TestAwsLastResortRegionFromRegionWildcard(t *testing.T) {
 			got := awsLastResortRegionFromRegionWildcard(tc.regionWildcard)
 			if got != tc.expected {
 				t.Errorf("awsLastResortRegionFromRegionWildcard(%q) = %q, want %q", tc.regionWildcard, got, tc.expected)
+			}
+		})
+	}
+}
+
+func TestFilterRegionsByPatterns(t *testing.T) {
+	validRegions := []string{"us-east-1", "us-west-2", "eu-west-1", "me-south-1", "me-central-1"}
+
+	testCases := []struct {
+		name     string
+		patterns []string
+		expected []string
+	}{
+		{"all", []string{"*"}, validRegions},
+		{"overlapping patterns", []string{"us-*", "us-east-1"}, []string{"us-east-1", "us-west-2"}},
+		{"region that is not enabled", []string{"us-east-1", "ap-south-1"}, []string{"us-east-1"}},
+		{"exclude a region", []string{"*", "!me-south-1"}, []string{"us-east-1", "us-west-2", "eu-west-1", "me-central-1"}},
+		{"exclude with a wildcard", []string{"*", "!me-*"}, []string{"us-east-1", "us-west-2", "eu-west-1"}},
+		{"exclusion listed first", []string{"!us-west-2", "us-*"}, []string{"us-east-1"}},
+		{"exclusion wins over an exact region", []string{"us-east-1", "us-west-2", "!us-west-2"}, []string{"us-east-1"}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := filterRegionsByPatterns(tc.patterns, validRegions)
+			if !slices.Equal(got, tc.expected) {
+				t.Errorf("filterRegionsByPatterns(%v) = %v, want %v", tc.patterns, got, tc.expected)
 			}
 		})
 	}
