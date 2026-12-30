@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -97,10 +98,13 @@ func TestPluginClientsReuseConnectionsAcrossBursts(t *testing.T) {
 	d := &plugin.QueryData{Connection: conn, ConnectionCache: cache}
 	ctx := context.WithValue(context.Background(), context_key.Logger, hclog.NewNullLogger())
 
-	const burst, bursts = 200, 5
-	for range bursts {
+	// Keep the dials in flight under 128, the most connections that macOS
+	// queues for a server to accept (kern.ipc.somaxconn). So warm the pool
+	// with 100 requests first: each burst of 200 then needs only 100 more.
+	const warmUp, burst, bursts = 100, 200, 5
+	for _, requests := range append([]int{warmUp}, slices.Repeat([]int{burst}, bursts)...) {
 		var wg sync.WaitGroup
-		for range burst {
+		for range requests {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -121,9 +125,9 @@ func TestPluginClientsReuseConnectionsAcrossBursts(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	// The first burst needs 200 connections. The later bursts must reuse them.
+	// The pool needs 200 connections. The later bursts must reuse them.
 	if got := accepted.Load(); got > 2*burst {
-		t.Errorf("%d bursts of %d requests to one host opened %d connections, want at most %d", bursts, burst, got, 2*burst)
+		t.Errorf("%d requests and then %d bursts of %d to one host opened %d connections, want at most %d", warmUp, bursts, burst, got, 2*burst)
 	}
 }
 
@@ -150,9 +154,12 @@ func TestHTTPClientCapsIdleConnectionsAcrossHosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
-	for bucket := range 60 {
-		for range 3 {
+	// Three rounds of one request to each host, not all 180 at once, so at
+	// most 60 dials are in flight: under the 128 that macOS queues for a
+	// server to accept.
+	for range 3 {
+		var wg sync.WaitGroup
+		for bucket := range 60 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -172,8 +179,8 @@ func TestHTTPClientCapsIdleConnectionsAcrossHosts(t *testing.T) {
 				_ = resp.Body.Close()
 			}()
 		}
+		wg.Wait()
 	}
-	wg.Wait()
 
 	// The transport closes an idle connection over the cap when another one
 	// comes back to the pool, just after each request ends.
