@@ -100,7 +100,8 @@ func TestPluginClientsReuseConnectionsAcrossBursts(t *testing.T) {
 
 	// Keep the dials in flight under 128, the most connections that macOS
 	// queues for a server to accept (kern.ipc.somaxconn). So warm the pool
-	// with 100 requests first: each burst of 200 then needs only 100 more.
+	// with 100 requests first: the first burst of 200 then needs only 100
+	// more, and the later bursts reuse the pool.
 	const warmUp, burst, bursts = 100, 200, 5
 	for _, requests := range append([]int{warmUp}, slices.Repeat([]int{burst}, bursts)...) {
 		var wg sync.WaitGroup
