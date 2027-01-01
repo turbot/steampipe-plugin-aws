@@ -99,7 +99,12 @@ func tableAwsAPIGatewayDomainName(_ context.Context) *plugin.Table {
 			},
 			{
 				Name:        "security_policy",
-				Description: "The Transport Layer Security (TLS) version + cipher suite for this DomainName. The valid values are TLS_1_0 and TLS_1_2.",
+				Description: "The Transport Layer Security (TLS) version and cipher suite for this DomainName, for example TLS_1_2, SecurityPolicy_TLS13_1_3_2025_09 or SecurityPolicy_TLS13_1_2_PQ_2025_09.",
+				Type:        proto.ColumnType_STRING,
+			},
+			{
+				Name:        "endpoint_access_mode",
+				Description: "The endpoint access mode of the DomainName, BASIC or STRICT. Set when the domain name uses an enhanced security policy.",
 				Type:        proto.ColumnType_STRING,
 			},
 			{
