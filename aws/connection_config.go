@@ -2,6 +2,7 @@ package aws
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/turbot/steampipe-plugin-sdk/v6/plugin"
@@ -49,6 +50,10 @@ func GetConfig(connection *plugin.Connection) awsConfig {
 		regions := make([]string, len(config.Regions))
 		for i, r := range config.Regions {
 			regions[i] = NormalizeRegion(r)
+		}
+		if !slices.ContainsFunc(regions, func(r string) bool { return !strings.HasPrefix(r, "!") }) {
+			// Only exclusions would match no region, so every query would return no rows
+			panic(fmt.Sprintf("connection %s has invalid value for \"regions\", it must contain at least 1 region that is not excluded with \"!\".", connection.Name))
 		}
 		config.Regions = regions
 	}

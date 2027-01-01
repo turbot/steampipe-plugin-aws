@@ -73,11 +73,13 @@ connection "aws" {
 
   # `regions` defines the list of regions that Steampipe should target for
   # each query. API calls are made to multiple regions in parallel. The regions
-  # list may include wildcards (e.g. *, us-*, us-??st-1).
+  # list may include wildcards (e.g. *, us-*, us-??st-1). Regions that match an
+  # entry starting with `!` are excluded.
   # If `regions` is not specified, Steampipe will target the `default_region`
   # only.
   #regions = ["*"] # All regions
   #regions = ["eu-*"] # All EU regions
+  #regions = ["*", "!me-south-1"] # All regions except me-south-1
   #regions = ["us-east-1", "eu-west-2"] # Specific regions
 
   # Some AWS APIs (e.g. describe EC2 regions, S3 get bucket location) have
@@ -188,6 +190,18 @@ The `regions` argument supports wildcards:
     regions = ["us-isob-*"]
   }
   ```
+
+To exclude regions, start an entry with `!`. For example, if an enabled region cannot be reached from your network, every multi-region query fails until you exclude it:
+
+- All standard regions except `me-south-1`
+  ```hcl
+  connection "aws" {
+    plugin  = "aws"
+    regions = ["*", "!me-south-1"]
+  }
+  ```
+
+Exclusions also support wildcards, and their position in the list does not matter.
 
 AWS multi-region connections are common, but be aware that performance may be impacted by the number of regions and the latency to them.
 
